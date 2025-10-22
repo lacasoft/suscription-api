@@ -1,13 +1,28 @@
-import { Controller, Get, Post, Body, Param, UseGuards, Inject } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  UseGuards,
+  Inject,
+  Delete,
+  Request,
+  NotFoundException,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { Public } from '../../common/decorators/public.decorator';
-import { UseInterceptors } from '@nestjs/common';
-import { CacheInterceptor, CacheKey, CacheTTL } from '@nestjs/cache-manager';
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    userId: string;
+    email: string;
+  };
+}
 
 @ApiTags('users')
 @Controller('users')
@@ -19,13 +34,16 @@ export class UsersController {
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) {}
 
-  @Public()
   @Post()
   @ApiOperation({ summary: 'Create user' })
   @ApiResponse({ status: 201, description: 'User created successfully' })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async create(@Body() createUserDto: CreateUserDto) {
-    const user = await this.usersService.create(createUserDto);
+  @ApiResponse({ status: 401, description: 'Unauthorized - Authentication required' })
+  async create(@Body() createUserDto: CreateUserDto, @Request() req: AuthenticatedRequest) {
+    // Only authenticated users can create users
+    // Roles cannot be assigned through this endpoint - use admin endpoints for that
+    const requestingUserId = req.user.userId;
+    const user = await this.usersService.create(createUserDto, requestingUserId);
 
     // Invalidar caché de lista de usuarios
     await this.cacheManager.del('users_all');
@@ -34,22 +52,20 @@ export class UsersController {
   }
 
   @Get()
-  @UseInterceptors(CacheInterceptor)
-  @CacheKey('users_all')
-  @CacheTTL(300) // 5 minutos en segundos
-  @ApiOperation({ summary: 'Get all users (cached for 5 minutes)' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns cached list of users',
-    headers: {
-      'X-Cache-Status': {
-        description: 'HIT if from cache, MISS if fresh data',
-        schema: { type: 'string' },
-      },
-    },
-  })
-  findAll() {
-    return this.usersService.findAll();
+  @ApiOperation({ summary: 'Get all members of the current user account' })
+  @ApiResponse({ status: 200, description: 'Returns list of account members' })
+  @ApiResponse({ status: 404, description: 'User has no account assigned' })
+  async findAll(@Request() req: AuthenticatedRequest) {
+    // SECURITY: Regular users can only see members of their own account
+    // Super admins should use GET /admin/all-users to see all system users
+    const userId = req.user.userId;
+    const currentUser = await this.usersService.findOne(userId);
+
+    if (!currentUser.accountId) {
+      throw new NotFoundException('User has no account assigned');
+    }
+
+    return this.usersService.findByAccountId(currentUser.accountId);
   }
 
   @Get(':id')
@@ -57,5 +73,18 @@ export class UsersController {
   @ApiResponse({ status: 404, description: 'User not found' })
   findOne(@Param('id') id: string) {
     return this.usersService.findOne(id);
+  }
+
+  @Delete('members/:userId')
+  @ApiOperation({ summary: 'Delete a member from the account' })
+  @ApiResponse({ status: 200, description: 'Member deleted successfully' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 409, description: 'Cannot delete account owner or self' })
+  async deleteMember(@Request() req: AuthenticatedRequest, @Param('userId') userId: string) {
+    const requestingUserId = req.user.userId;
+
+    await this.usersService.remove(userId, requestingUserId);
+
+    return { message: 'Member deleted successfully' };
   }
 }

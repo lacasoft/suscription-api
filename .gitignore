@@ -45,6 +45,10 @@ lerna-debug.log*
 temp/
 tmp/
 
+# Documentation (exclude all .md files except README.md)
+*.md
+!README.md
+
 # Claude Code
 .claude/
-claude.md
+uploads/

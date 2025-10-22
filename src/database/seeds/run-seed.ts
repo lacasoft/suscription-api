@@ -2,6 +2,10 @@ import { config } from 'dotenv';
 import { DataSource } from 'typeorm';
 import { seedRolesAndPermissions } from './roles-permissions.seed';
 import { createAdminUser } from './create-admin.seed';
+import { seedCurrencies } from './currencies.seed';
+import { seedPlans } from './plans.seed';
+import { seedSystemConfig } from './system-config.seed';
+import { seedAccounts } from './accounts.seed';
 
 // Cargar variables de entorno
 config();
@@ -20,19 +24,32 @@ const AppDataSource = new DataSource({
 async function runSeeds() {
   try {
     console.log('🌱 Iniciando seeders...');
+    console.log('');
 
     await AppDataSource.initialize();
     console.log('✅ Conexión a base de datos establecida');
+    console.log('');
 
     // Run seeders in order
+    console.log('📋 Ejecutando seeders en orden...');
+    console.log('');
+
     await seedRolesAndPermissions(AppDataSource);
     await createAdminUser(AppDataSource);
+    await seedCurrencies(AppDataSource);
+    await seedPlans(AppDataSource);
+    await seedSystemConfig(AppDataSource);
+    await seedAccounts(AppDataSource);
 
+    console.log('');
     await AppDataSource.destroy();
-    console.log('✅ Seeders completados');
+    console.log('✅ Todos los seeders completados exitosamente');
+    console.log('');
     process.exit(0);
   } catch (error) {
+    console.error('');
     console.error('❌ Error ejecutando seeders:', error);
+    console.error('');
     process.exit(1);
   }
 }

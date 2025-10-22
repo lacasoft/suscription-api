@@ -15,4 +15,20 @@ export class UserRepository extends Repository<User> {
   async findActiveUsers(): Promise<User[]> {
     return this.find({ where: { isActive: true } });
   }
+
+  async findByAccountId(accountId: string): Promise<User[]> {
+    return this.find({
+      where: { account: { id: accountId } },
+      relations: ['roles'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async softDeleteUser(id: string): Promise<void> {
+    await this.softDelete(id);
+  }
+
+  async restoreUser(id: string): Promise<void> {
+    await this.restore(id);
+  }
 }

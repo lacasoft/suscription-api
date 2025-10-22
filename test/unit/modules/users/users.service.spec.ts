@@ -15,6 +15,8 @@ describe('UsersService', () => {
     find: jest.fn(),
     findOne: jest.fn(),
     findByEmail: jest.fn(),
+    findByAccountId: jest.fn(),
+    softDeleteUser: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -85,6 +87,57 @@ describe('UsersService', () => {
       mockUserRepository.findOne.mockResolvedValue(null);
 
       await expect(service.findOne('1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('remove', () => {
+    it('should soft delete a user successfully', async () => {
+      const user = new User({
+        id: 'user-2',
+        email: 'user2@example.com',
+        isAccountOwner: false,
+      });
+
+      mockUserRepository.findOne.mockResolvedValue(user);
+      mockUserRepository.softDeleteUser.mockResolvedValue(undefined);
+
+      await service.remove('user-2', 'user-1');
+
+      expect(mockUserRepository.findOne).toHaveBeenCalledWith({
+        where: { id: 'user-2' },
+        withDeleted: false,
+      });
+      expect(mockUserRepository.softDeleteUser).toHaveBeenCalledWith('user-2');
+    });
+
+    it('should throw NotFoundException if user not found', async () => {
+      mockUserRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.remove('user-2', 'user-1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw ConflictException when trying to delete self', async () => {
+      const user = new User({
+        id: 'user-1',
+        email: 'user1@example.com',
+        isAccountOwner: false,
+      });
+
+      mockUserRepository.findOne.mockResolvedValue(user);
+
+      await expect(service.remove('user-1', 'user-1')).rejects.toThrow(ConflictException);
+    });
+
+    it('should throw ConflictException when trying to delete account owner', async () => {
+      const user = new User({
+        id: 'owner-id',
+        email: 'owner@example.com',
+        isAccountOwner: true,
+      });
+
+      mockUserRepository.findOne.mockResolvedValue(user);
+
+      await expect(service.remove('owner-id', 'user-1')).rejects.toThrow(ConflictException);
     });
   });
 });

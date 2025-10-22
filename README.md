@@ -11,6 +11,7 @@ API de Gestión de Suscripciones y Pagos Multicanal (Stripe, PayPal, Bancario).
 - [Configuración](#-configuración)
 - [Estructura del Proyecto](#-estructura-del-proyecto)
 - [Desarrollo](#-desarrollo)
+- [Sistema de Configuración del Sistema](#-sistema-de-configuración-del-sistema)
 - [Sistema de Roles y Permisos](#-sistema-de-roles-y-permisos)
 - [Migraciones de Base de Datos](#-migraciones-de-base-de-datos)
 - [Testing](#-testing)
@@ -250,6 +251,102 @@ nest g class modules/nombre-modulo/entities/nombre.entity --no-spec
 # Generar DTO
 nest g class modules/nombre-modulo/dto/create-nombre.dto --no-spec
 ```
+
+## ⚙️ Sistema de Configuración del Sistema
+
+El proyecto incluye un sistema de **configuración dinámica** que permite ajustar parámetros del sistema en tiempo de ejecución sin necesidad de reiniciar la aplicación.
+
+### Configuraciones Disponibles
+
+Las configuraciones se almacenan en la base de datos (tabla `system_config`) y se pueden modificar a través de la API admin:
+
+**Configuraciones Generales:**
+
+- `defaultCurrency` - Moneda por defecto del sistema (ej: USD, MXN, EUR)
+- `trialDaysDefault` - Días de prueba gratuita para nuevas cuentas
+- `maintenanceMode` - Activar/desactivar modo mantenimiento
+- `maxFailedLoginAttempts` - Intentos máximos de login antes de bloqueo
+
+**Configuraciones de Empresa:**
+
+- `companyName` - Nombre de la empresa
+- `supportEmail` - Email de soporte
+- `billingEmail` - Email de facturación
+- `invoiceNumberPrefix` - Prefijo para números de factura
+
+**Configuraciones de Seguridad:**
+
+- `passwordMinLength` - Longitud mínima de contraseñas
+- `sessionTimeoutMinutes` - Tiempo de expiración de sesión
+
+**Configuraciones de Negocio:**
+
+- `maxLocationsPerAccount` - Máximo de ubicaciones por cuenta
+- `maxUsersPerAccount` - Máximo de usuarios por cuenta
+- `paymentReminderDaysBefore` - Días antes del pago para enviar recordatorio
+- `subscriptionGracePeriodDays` - Días de gracia después de vencimiento
+
+**Características (Features):**
+
+- `emailNotifications` - Habilitar notificaciones por email
+- `smsNotifications` - Habilitar notificaciones SMS/push
+
+### API de Configuración
+
+**Endpoints disponibles (Solo Super Admin):**
+
+```bash
+# Obtener configuración actual
+GET /admin/config
+
+# Actualizar configuración
+PUT /admin/config
+```
+
+**Ejemplo de actualización:**
+
+```bash
+curl -X PUT http://localhost:3000/admin/config \
+  -H "Authorization: Bearer <super-admin-token>" \
+  -H "x-api-key: <api-key>" \
+  -H "x-api-secret: <api-secret>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "defaultCurrency": "MXN",
+    "maintenanceMode": false,
+    "trialDaysDefault": 30
+  }'
+```
+
+**Respuesta:**
+
+```json
+{
+  "message": "System configuration updated successfully",
+  "config": {
+    "defaultCurrency": "MXN",
+    "maintenanceMode": false,
+    "trialDaysDefault": 30,
+    "maxFailedLoginAttempts": 5,
+    "features": {
+      "emailNotifications": true,
+      "smsNotifications": true
+    }
+    // ... otras configuraciones
+  }
+}
+```
+
+### Seeder de Configuración
+
+El sistema incluye valores por defecto que se crean automáticamente:
+
+```bash
+# Ejecutar seeder (incluye configuración del sistema)
+npm run seed:admin
+```
+
+Ver [ADMIN_API_EXAMPLES.md](ADMIN_API_EXAMPLES.md#configuración-del-sistema) para más ejemplos.
 
 ## 🔐 Sistema de Roles y Permisos
 

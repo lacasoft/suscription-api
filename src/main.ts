@@ -9,7 +9,9 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { SanitizePipe } from './common/pipes/sanitize.pipe';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    rawBody: true, // Enable raw body for Stripe webhooks
+  });
   const configService = app.get(ConfigService);
 
   // Global Exception Filter
@@ -35,7 +37,9 @@ async function bootstrap() {
   // Swagger Documentation
   const config = new DocumentBuilder()
     .setTitle('api-subscription API')
-    .setDescription('API de Gestión de Suscripciones y Pagos Multicanal (Stripe, PayPal, Bancario).')
+    .setDescription(
+      'API de Gestión de Suscripciones y Pagos Multicanal (Stripe, PayPal, Bancario).',
+    )
     .setVersion('1.0.0')
     .setContact('LACA-SOFT', '', '')
     .addBearerAuth()

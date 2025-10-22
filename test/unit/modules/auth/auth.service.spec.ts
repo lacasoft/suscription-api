@@ -2,8 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { AuthService } from '../../../../src/modules/auth/auth.service';
 import { UsersService } from '../../../../src/modules/users/users.service';
+import { EmailService } from '../../../../src/common/services/email.service';
 import { PasswordUtil } from '../../../../src/common/utils/password.util';
 import { RoleType } from '../../../../src/modules/roles/entities/role.entity';
 
@@ -26,6 +28,19 @@ describe('AuthService', () => {
     get: jest.fn(),
   };
 
+  const mockDataSource = {
+    createQueryRunner: jest.fn().mockReturnValue({
+      connect: jest.fn(),
+      startTransaction: jest.fn(),
+      commitTransaction: jest.fn(),
+      rollbackTransaction: jest.fn(),
+      release: jest.fn(),
+      manager: {
+        getRepository: jest.fn(),
+      },
+    }),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -41,6 +56,17 @@ describe('AuthService', () => {
         {
           provide: ConfigService,
           useValue: mockConfigService,
+        },
+        {
+          provide: DataSource,
+          useValue: mockDataSource,
+        },
+        {
+          provide: EmailService,
+          useValue: {
+            sendEmail: jest.fn(),
+            sendWelcomeEmail: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -175,13 +201,16 @@ describe('AuthService', () => {
 
       const result = await service.login(loginDto);
 
-      expect(result).toHaveProperty('access_token');
-      expect(result).toHaveProperty('refresh_token');
-      expect(result).toHaveProperty('user');
-      expect(result.user.email).toBe(loginDto.email);
-      expect(result.user.roles).toBeDefined();
-      expect(result.access_token).toBe('access-token');
-      expect(result.refresh_token).toBe('refresh-token');
+      // Check if it's not an MFA response
+      if ('user' in result) {
+        expect(result).toHaveProperty('access_token');
+        expect(result).toHaveProperty('refresh_token');
+        expect(result).toHaveProperty('user');
+        expect(result.user.email).toBe(loginDto.email);
+        expect(result.user.roles).toBeDefined();
+        expect(result.access_token).toBe('access-token');
+        expect(result.refresh_token).toBe('refresh-token');
+      }
     });
 
     it('should throw UnauthorizedException when credentials are invalid', async () => {

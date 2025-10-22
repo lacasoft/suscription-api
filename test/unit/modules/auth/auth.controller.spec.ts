@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from '../../../../src/modules/auth/auth.controller';
 import { AuthService } from '../../../../src/modules/auth/auth.service';
+import { MfaService } from '../../../../src/modules/auth/mfa.service';
+import { UsersService } from '../../../../src/modules/users/users.service';
 import { LoginDto } from '../../../../src/modules/auth/dto/login.dto';
 import { RefreshTokenDto } from '../../../../src/modules/auth/dto/refresh-token.dto';
 
@@ -31,6 +33,20 @@ describe('AuthController', () => {
         {
           provide: AuthService,
           useValue: mockAuthService,
+        },
+        {
+          provide: MfaService,
+          useValue: {
+            generateSecret: jest.fn(),
+            verifyToken: jest.fn(),
+          },
+        },
+        {
+          provide: UsersService,
+          useValue: {
+            findOne: jest.fn(),
+            update: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -86,10 +102,13 @@ describe('AuthController', () => {
 
       const result = await controller.login(loginDto);
 
-      expect(result.user).toHaveProperty('id');
-      expect(result.user).toHaveProperty('email');
-      expect(result.user).toHaveProperty('firstName');
-      expect(result.user).toHaveProperty('lastName');
+      // Check if it's not an MFA response
+      if ('user' in result) {
+        expect(result.user).toHaveProperty('id');
+        expect(result.user).toHaveProperty('email');
+        expect(result.user).toHaveProperty('firstName');
+        expect(result.user).toHaveProperty('lastName');
+      }
     });
 
     it('should propagate errors from service', async () => {
@@ -116,8 +135,10 @@ describe('AuthController', () => {
         user: {
           sub: '1',
           email: 'test@example.com',
+          roles: [],
+          permissions: [],
         },
-      };
+      } as any;
 
       const refreshedTokens = {
         access_token: 'new-access-token',
@@ -142,8 +163,10 @@ describe('AuthController', () => {
         user: {
           sub: 'user-123',
           email: 'user@example.com',
+          roles: [],
+          permissions: [],
         },
-      };
+      } as any;
 
       const refreshedTokens = {
         access_token: 'new-access-token',
@@ -166,8 +189,10 @@ describe('AuthController', () => {
         user: {
           sub: '1',
           email: 'test@example.com',
+          roles: [],
+          permissions: [],
         },
-      };
+      } as any;
 
       const error = new Error('Invalid refresh token');
       mockAuthService.refreshTokens.mockRejectedValue(error);

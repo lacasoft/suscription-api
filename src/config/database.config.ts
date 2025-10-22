@@ -11,7 +11,7 @@ export default registerAs(
     password: process.env.DB_PASSWORD || 'password',
     database: process.env.DB_NAME || 'nestjs_db',
     entities: [__dirname + '/../**/*.entity{.ts,.js}'],
-    synchronize: process.env.NODE_ENV !== 'production',
+    synchronize: false, // IMPORTANTE: Siempre false cuando se usan migraciones
     logging: process.env.NODE_ENV !== 'production',
     migrations: [__dirname + '/../database/migrations/*{.ts,.js}'],
     migrationsRun: true,
